@@ -1,115 +1,45 @@
-import os
-import traceback
-import streamlit as st
-import requests
 import speech_recognition as sr
-from transformers import pipeline
+import streamlit as st
 
-# Set Streamlit app layout to wide
-st.set_page_config(layout="wide")
 
-# Designing the interface
-st.title("🎧 Audio Pulse 🔍: Deciphering Emotions 🎵, Amplifying Insight📈")
-st.write("[IBARHIM](https://www.linkedin.com/in/ibrahimqasmi313/)")
+@st.cache_resource(show_spinner="Loading the model. The first time takes a moment.")
+def load_model():
+    from transformers import pipeline  # slow to import, so only when it is needed
 
-# Define Streamlit app sidebar
-st.sidebar.title("Audio Analysis")
-st.sidebar.write("The Audio Analysis app is a powerful tool that allows you to analyze audio files and gain valuable insights from them. "
-                 "It combines speech recognition and sentiment analysis techniques to transcribe the audio and determine the sentiment expressed within it.")
+    return pipeline("sentiment-analysis", model="distilbert/distilbert-base-uncased-finetuned-sst-2-english")
 
-# Function to download a sample audio file
-def download_sample_audio(url, filepath):
-    response = requests.get(url)
-    with open(filepath, 'wb') as f:
-        f.write(response.content)
 
-# Download a sample audio file from an online source
-sample_audio_url = "https://example.com/sample_audio.wav"  # Replace this with the actual URL of your sample audio file
-sample_audio_filepath = "sample_audio.wav"  # Local filepath to save the sample audio file
+def transcribe(audio):
+    recognizer = sr.Recognizer()
+    with sr.AudioFile(audio) as source:
+        return recognizer.recognize_google(recognizer.record(source))
 
-if not os.path.exists(sample_audio_filepath):
-    st.sidebar.warning("Downloading sample audio file for testing...")
-    download_sample_audio(sample_audio_url, sample_audio_filepath)
-    st.sidebar.success("Sample audio file downloaded successfully!")
 
-# Note about it being just beginner-friendly and work in progress for perfection
-st.sidebar.title("Note:")
-st.sidebar.markdown("Model is predicting sound of audio and audio should be in wav format ")
-st.sidebar.markdown("Here's an example audio file: [sample_audio.wav](https://voca.ro/1955dXG84rdK)")
+st.set_page_config(page_title="Audio Sentiment", page_icon="🎧")
+st.title("Audio Sentiment")
+st.write("Record or upload a few sentences in English. The app writes down what is said, and tells you if it sounds positive or negative.")
 
-# Upload audio file
-st.sidebar.header("Upload Audio")
-audio_file = st.sidebar.file_uploader("Upload your audio file or use the default sample", type=["wav"])
+recorded = st.audio_input("Speak a sentence")
+uploaded = st.file_uploader("or upload a recording (WAV)", type=["wav"])
+audio = recorded or uploaded
 
-def perform_sentiment_analysis(text):
-    # Load the sentiment analysis model
-    model_name = "distilbert-base-uncased-finetuned-sst-2-english"
-    sentiment_analysis = pipeline("sentiment-analysis", model=model_name)
-
-    # Perform sentiment analysis on the text
-    results = sentiment_analysis(text)
-
-    # Extract the sentiment label and score
-    sentiment_label = results[0]['label']
-    sentiment_score = results[0]['score']
-
-    return sentiment_label, sentiment_score
-
-def transcribe_audio(audio_file):
-    r = sr.Recognizer()
-
-    with sr.AudioFile(audio_file) as source:
-        audio = r.record(source)  # Read the entire audio file
-
+if audio:
+    st.audio(audio)
     try:
-        transcribed_text = r.recognize_google(audio)  # Perform speech recognition
+        text = transcribe(audio)
     except sr.UnknownValueError:
-        st.error("Error: Unable to transcribe the audio. Please try again with a different audio file.")
-        return None
-    except sr.RequestError as e:
-        st.error(f"Error: Could not request results from Google Speech Recognition service; {e}")
-        return None
+        st.error("I could not understand any words. Please try a clearer recording.")
+    except sr.RequestError as error:
+        st.error(f"The speech service did not answer: {error}")
+    except ValueError:
+        st.error("This file is not a readable WAV recording.")
+    else:
+        st.subheader("What was said")
+        st.write(text)
 
-    return transcribed_text
-
-def main():
-    # Perform analysis when audio file is uploaded
-    if audio_file is not None:
-        try:
-            # Perform audio transcription
-            transcribed_text = transcribe_audio(audio_file)
-            
-            if transcribed_text:
-                # Perform sentiment analysis
-                sentiment_label, sentiment_score = perform_sentiment_analysis(transcribed_text)
-
-                # Display the results
-                st.header("Transcribed Text")
-                st.text_area("Transcribed Text", transcribed_text, height=200)
-
-                st.header("Sentiment Analysis")
-
-                # Display sentiment labels with icons and scores
-                negative_icon = "👎"
-                neutral_icon = "😐"
-                positive_icon = "👍"
-
-                if sentiment_label == "NEGATIVE":
-                    st.write(f"{negative_icon} Negative (Score: {sentiment_score})", unsafe_allow_html=True)
-                elif sentiment_label == "NEUTRAL":
-                    st.write(f"{neutral_icon} Neutral (Score: {sentiment_score})", unsafe_allow_html=True)
-                elif sentiment_label == "POSITIVE":
-                    st.write(f"{positive_icon} Positive (Score: {sentiment_score})", unsafe_allow_html=True)
-                else:
-                    st.error("Error: Unknown sentiment label.")
-
-                # Provide additional information about sentiment score interpretation
-                st.info("The sentiment score represents the intensity of positive, negative, or neutral emotions or opinions 📊 "
-                        "A higher score indicates a stronger sentiment, while a lower score indicates a weaker sentiment")
-        except Exception as ex:
-            st.error("Error occurred during audio transcription and sentiment analysis.")
-            st.error(str(ex))
-            traceback.print_exc()
-
-if __name__ == "__main__":
-    main()
+        result = load_model()(text, truncation=True)[0]
+        st.subheader("How it sounds")
+        st.metric("Sentiment", "👍 Positive" if result["label"] == "POSITIVE" else "👎 Negative")
+        st.progress(result["score"], text=f"The model is {result['score']:.0%} sure")
+        st.caption("It judges only the words, not the tone of the voice.")
+st.sidebar.caption("Made by [Muhammad Ibrahim Qasmi](https://ibrahimqasmi.com)")

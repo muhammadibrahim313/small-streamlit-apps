@@ -1,76 +1,34 @@
 import streamlit as st
 
+
 def calculate_bmi(weight, height):
-    return weight / ((height / 100) ** 2)  # converting height from cm to meters
+    """Weight in kg, height in cm."""
+    return weight / (height / 100) ** 2
+
 
 def interpret_bmi(bmi):
     if bmi < 18.5:
         return "Underweight"
-    elif 18.5 <= bmi < 25:
+    if bmi < 25:
         return "Normal weight"
-    elif 25 <= bmi < 30:
+    if bmi < 30:
         return "Overweight"
-    else:
-        return "Obese"
+    return "Obese"
 
-def main():
-    st.set_page_config(page_title="BMI Calculator", page_icon=":heart:")
-    
-    # Customizing the color and background
-    st.markdown(
-        """
-        <style>
-        .reportview-container {
-            background: #f0f3f6;
-        }
-        .sidebar .sidebar-content {
-            background: #33cccc;
-        }
-        </style>
-        """,
-        unsafe_allow_html=True
-    )
 
-    st.sidebar.title("About")
-    st.sidebar.info(
-        "This is a simple BMI (Body Mass Index) calculator. "
-        "It takes your weight and height as input and calculates your BMI."
-    )
-    
-    st.sidebar.title("Connect with Me")
-    st.sidebar.info(
-        "Follow me on [GitHub](https://github.com/muhammadibrahim313) | "
-        "Connect with me on [LinkedIn](https://www.linkedin.com/in/ibrahimqasmi313/) | "
-        "Find me on [Kaggle](https://kaggle.ibrahimqasmi.com/ibrahimqasimi)"
-    )
+st.set_page_config(page_title="BMI Calculator", page_icon="⚖️")
+st.title("BMI Calculator")
+st.write("Enter your weight and height to get your Body Mass Index.")
 
-    st.title("BMI Calculator")
+left, right = st.columns(2)
+weight = left.number_input("Weight in kg", min_value=1.0, max_value=400.0, value=70.0, step=0.5)
+height = right.number_input("Height in cm", min_value=50.0, max_value=260.0, value=170.0, step=0.5)
 
-    weight = st.sidebar.number_input("Enter your weight (in kg)", min_value=0.0)
-    height = st.sidebar.number_input("Enter your height (in cm)", min_value=0.0)
+bmi = calculate_bmi(weight, height)
+result = interpret_bmi(bmi)
+st.metric("Your BMI", f"{bmi:.1f}")
+st.write(f"**{result}**")
+st.caption("The groups are for adults. BMI does not see muscle, age or body type, so it is only a first hint.")
 
-    gender = st.sidebar.radio("Select your gender", ("Male", "Female", "Other"))
-
-    if st.sidebar.button("Calculate BMI"):
-        bmi = calculate_bmi(weight, height)
-        result = interpret_bmi(bmi)
-
-        st.write(f"Your BMI: {bmi:.2f}")
-        st.write(f"Interpretation: {result}")
-
-        # Adding download link for result
-        download_link = f"Click here to download BMI result: [BMI Result]({bmi}, {result})"
-        st.markdown(download_link, unsafe_allow_html=True)
-    
-    st.markdown(
-        """
-        <hr style="border: 1px solid white;">
-        <p style="font-size: 12px; color: gray; text-align: center;">
-        Developed with ❤️ by [MUHAMMAD IBRAHIM ]
-        </p>
-        """,
-        unsafe_allow_html=True
-    )
-
-if __name__ == "__main__":
-    main()
+st.download_button("Download the result", f"Weight: {weight} kg\nHeight: {height} cm\nBMI: {bmi:.1f} ({result})\n", file_name="bmi.txt")
+st.sidebar.caption("Made by [Muhammad Ibrahim Qasmi](https://ibrahimqasmi.com)")
